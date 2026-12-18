@@ -12,6 +12,7 @@ permissions:
   actions: read
   checks: write
   packages: write
+  id-token: write # Lets NuGet/login exchange a GitHub OIDC token for a short-lived NuGet API key
 
 jobs:
   Build:
@@ -37,5 +38,12 @@ jobs:
       - name: 🛠️ Build solution
         run: dotnet build --no-restore -c:Release -p:SourceRevisionId=${VERSION} -p:Version=${VERSION}
 
+      # Trusted Publishing: the key is valid for one hour, so log in just before pushing.
+      - name: 🔑 Log in to NuGet
+        uses: NuGet/login@v1
+        id: nuget-login
+        with:
+          user: ${{ secrets.NUGET_USER }}
+
       - name: 📦 Push packages to NuGet
-        run: dotnet nuget push **/Cabazure.*.nupkg -s https://api.nuget.org/v3/index.json -k ${{ secrets.NUGET_KEY }} --skip-duplicate --no-symbols
+        run: dotnet nuget push **/Cabazure.*.nupkg -s https://api.nuget.org/v3/index.json -k ${{ steps.nuget-login.outputs.NUGET_API_KEY }} --skip-duplicate --no-symbols
